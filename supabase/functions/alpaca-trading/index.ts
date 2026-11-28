@@ -1040,6 +1040,66 @@ async function handleAction(action: string, body: Record<string, unknown>) {
     }
 
     /**
+     * get_impact_overview
+     * Powers the Impact tab. Returns the account's impact WALLET (generated −
+     * directed = available) and the active CAMPAIGNS with their NGO branding.
+     * Pure read, service-role. Wallet is derived: donations are inflows,
+     * impact_allocations are outflows — the fill pipeline is never touched.
+     */
+    case 'get_impact_overview': {
+      const { account_id } = body
+      if (!account_id) throw new Error('get_impact_overview requires: account_id')
+      const supabase = getSupabase()
+
+      const [{ data: donations }, { data: allocations }, { data: campaigns }] =
+        await Promise.all([
+          supabase.from('donations')
+            .select('donation_amount_gbp')
+            .eq('account_id', account_id),
+          supabase.from('impact_allocations')
+            .select('amount_gbp')
+            .eq('account_id', account_id),
+          supabase.from('campaigns')
+            .select('campaign_id, title, description, sdg_tags, target_amount_gbp, raised_amount_gbp, image_url, status, ngos(ngo_id, registered_name, logo_url, accent_color, verified, sdg_focus)')
+            .eq('status', 'active')
+            .order('created_at', { ascending: true }),
+        ])
+
+      const generated = (donations ?? []).reduce((s, d) => s + Number((d as Record<string, unknown>).donation_amount_gbp ?? 0), 0)
+      const directed  = (allocations ?? []).reduce((s, a) => s + Number((a as Record<string, unknown>).amount_gbp ?? 0), 0)
+      const r2 = (n: number) => Math.round(n * 100) / 100
+
+      const campaignRows = (campaigns ?? []).map((c) => {
+        const row = c as Record<string, unknown>
+        const ngo = row.ngos as Record<string, unknown> | null
+        return {
+          campaign_id:       row.campaign_id,
+          title:             row.title,
+          description:       row.description,
+          sdg_tags:          row.sdg_tags ?? [],
+          target_amount_gbp: Number(row.target_amount_gbp ?? 0),
+          raised_amount_gbp: Number(row.raised_amount_gbp ?? 0),
+          image_url:         row.image_url ?? null,
+          ngo: ngo ? {
+            ngo_id:          ngo.ngo_id,
+            registered_name: ngo.registered_name,
+            logo_url:        ngo.logo_url ?? null,
+            accent_color:    ngo.accent_color ?? null,
+            verified:        ngo.verified ?? false,
+            sdg_focus:       ngo.sdg_focus ?? [],
+          } : null,
+        }
+      })
+
+      return {
+        account_id,
+        generated_at: new Date().toISOString(),
+        wallet: { generated: r2(generated), directed: r2(directed), available: r2(generated - directed) },
+        campaigns: campaignRows,
+      }
+    }
+
+    /**
      * run_gate2_check
      * Re-runs Gate 2 (price & volatility) against live data for all products,
      * or one product when `ticker` is supplied. Computes annualised volatility

@@ -96,6 +96,15 @@ export default function AppLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="impact"
+        options={{
+          title: 'Impact',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="heart-outline" size={size} color={color} />
+          ),
+        }}
+      />
 
       {/* Detail/flow routes — present in (app)/ but hidden from the tab bar */}
       <Tabs.Screen name="product/[id]" options={{ href: null }} />

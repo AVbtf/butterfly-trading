@@ -95,6 +95,29 @@ export interface StatementData {
   donations: StatementDonation[];
 }
 
+export interface ImpactCampaignNgo {
+  ngoId: string;
+  registeredName: string;
+  logoUrl: string | null;
+  accentColor: string | null;
+  verified: boolean;
+  sdgFocus: number[];
+}
+export interface ImpactCampaign {
+  campaignId: string;
+  title: string;
+  description: string;
+  sdgTags: number[];
+  targetAmountGbp: number;
+  raisedAmountGbp: number;
+  imageUrl: string | null;
+  ngo: ImpactCampaignNgo | null;
+}
+export interface ImpactOverview {
+  wallet: { generated: number; directed: number; available: number };
+  campaigns: ImpactCampaign[];
+}
+
 export interface AdminAccount {
   accountId: string;
   type: string;
@@ -346,6 +369,36 @@ export const tradingService = {
       donations: data.donations.map((d) => ({
         date: d.date, amountGbp: d.amount_gbp, trigger: d.trigger,
         status: d.status, ticker: d.ticker,
+      })),
+    };
+  },
+
+  /** Impact tab: wallet (generated − directed) + active campaigns with NGO branding. */
+  async getImpactOverview(accountId: string): Promise<ImpactOverview> {
+    const data = await invokeAction<{
+      wallet: { generated: number; directed: number; available: number };
+      campaigns: Array<{
+        campaign_id: string; title: string; description: string;
+        sdg_tags: number[]; target_amount_gbp: number; raised_amount_gbp: number;
+        image_url: string | null;
+        ngo: {
+          ngo_id: string; registered_name: string; logo_url: string | null;
+          accent_color: string | null; verified: boolean; sdg_focus: number[];
+        } | null;
+      }>;
+    }>('get_impact_overview', { account_id: accountId });
+
+    return {
+      wallet: data.wallet,
+      campaigns: data.campaigns.map((c) => ({
+        campaignId: c.campaign_id, title: c.title, description: c.description,
+        sdgTags: c.sdg_tags ?? [], targetAmountGbp: c.target_amount_gbp,
+        raisedAmountGbp: c.raised_amount_gbp, imageUrl: c.image_url,
+        ngo: c.ngo ? {
+          ngoId: c.ngo.ngo_id, registeredName: c.ngo.registered_name,
+          logoUrl: c.ngo.logo_url, accentColor: c.ngo.accent_color,
+          verified: c.ngo.verified, sdgFocus: c.ngo.sdg_focus ?? [],
+        } : null,
       })),
     };
   },
