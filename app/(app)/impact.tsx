@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   Image,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { tradingService, ImpactOverview, ImpactCampaign } from '../../services/trading';
 import { NgoLogo } from '../../components/NgoLogo';
@@ -108,13 +108,14 @@ export default function ImpactScreen() {
               <Text style={styles.walletSub}>
                 Generated from your trades — ready to direct to a cause
               </Text>
-              <View style={styles.walletBtnDisabled}>
-                <Ionicons name="heart" size={14} color="rgba(255,255,255,0.55)" />
-                <Text style={styles.walletBtnTextDisabled}>Direct your impact</Text>
-                <View style={styles.soonPill}>
-                  <Text style={styles.soonText}>Coming soon</Text>
-                </View>
-              </View>
+              <TouchableOpacity
+                style={styles.walletBtn}
+                activeOpacity={0.85}
+                onPress={() => router.push('/(app)/direct')}
+              >
+                <Ionicons name="heart" size={14} color="#FFFFFF" />
+                <Text style={styles.walletBtnText}>Direct your impact</Text>
+              </TouchableOpacity>
             </>
           ) : (
             <>
@@ -238,27 +239,18 @@ const styles = StyleSheet.create({
   walletLabel: { fontSize: 13, color: '#9B9BB4', marginBottom: 6 },
   walletAmount: { fontSize: 40, fontWeight: '700', color: '#FFFFFF', letterSpacing: -0.6 },
   walletSub: { fontSize: 13, color: '#C4C4D4', marginTop: 10, lineHeight: 19 },
-  walletBtnDisabled: {
+  walletBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginTop: 18,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     borderRadius: 12,
-    backgroundColor: 'rgba(124,111,255,0.18)',
+    backgroundColor: '#7C6FFF',
     alignSelf: 'flex-start',
-    opacity: 0.75,
   },
-  walletBtnTextDisabled: { fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.65)' },
-  soonPill: {
-    marginLeft: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  soonText: { fontSize: 10, fontWeight: '600', color: '#C4C4D4', letterSpacing: 0.3 },
+  walletBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
 
   sectionTitle: { fontSize: 13, color: '#9B9BB4', marginBottom: 12, letterSpacing: 0.2 },
 

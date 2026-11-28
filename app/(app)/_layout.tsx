@@ -113,6 +113,7 @@ export default function AppLayout() {
       <Tabs.Screen name="cash" options={{ href: null }} />
       <Tabs.Screen name="statement" options={{ href: null }} />
       <Tabs.Screen name="admin" options={{ href: null }} />
+      <Tabs.Screen name="direct" options={{ href: null }} />
     </Tabs>
   );
 }

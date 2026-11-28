@@ -403,6 +403,21 @@ export const tradingService = {
     };
   },
 
+  /** Directs wallet funds across campaigns. allocations: [{campaignId, amountGbp}]. */
+  async directImpact(
+    accountId: string,
+    allocations: { campaignId: string; amountGbp: number }[],
+  ): Promise<{ directedTotal: number; directedCount: number; wallet: { generated: number; directed: number; available: number } }> {
+    const data = await invokeAction<{
+      ok: boolean; directed_total: number; directed_count: number;
+      wallet: { generated: number; directed: number; available: number };
+    }>('direct_impact', {
+      account_id: accountId,
+      allocations: allocations.map((a) => ({ campaign_id: a.campaignId, amount_gbp: a.amountGbp })),
+    });
+    return { directedTotal: data.directed_total, directedCount: data.directed_count, wallet: data.wallet };
+  },
+
   /** Dev-only cross-account admin overview (all accounts, orders, positions). */
   async getAdminOverview(): Promise<AdminOverview> {
     const data = await invokeAction<{
