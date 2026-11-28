@@ -1100,6 +1100,87 @@ async function handleAction(action: string, body: Record<string, unknown>) {
     }
 
     /**
+     * direct_impact
+     * Directs wallet funds across one or more campaigns (the split-allocation
+     * flow). Validates the requested total against the AUTHORITATIVE wallet
+     * (generated − already-directed), writes impact_allocations rows (the ledger,
+     * source of truth for the wallet), and bumps each campaign's raised total
+     * (denormalised display number). The fill pipeline is never touched.
+     * Body: { account_id, allocations: [{ campaign_id, amount_gbp }, ...] }
+     */
+    case 'direct_impact': {
+      const { account_id, allocations } = body
+      if (!account_id) throw new Error('direct_impact requires: account_id')
+      if (!Array.isArray(allocations) || allocations.length === 0) {
+        throw new Error('direct_impact requires: allocations (non-empty array)')
+      }
+      const supabase = getSupabase()
+      const r2 = (n: number) => Math.round(n * 100) / 100
+
+      // Normalise + validate requested allocations.
+      const requested: { campaign_id: string; amount_gbp: number }[] = []
+      for (const a of allocations as Array<Record<string, unknown>>) {
+        const cid = a.campaign_id as string
+        const amt = r2(Number(a.amount_gbp))
+        if (!cid) throw new Error('each allocation requires a campaign_id')
+        if (!Number.isFinite(amt) || amt <= 0) throw new Error('each allocation amount_gbp must be > 0')
+        requested.push({ campaign_id: cid, amount_gbp: amt })
+      }
+      const total = r2(requested.reduce((s, a) => s + a.amount_gbp, 0))
+
+      // Authoritative wallet = generated − already directed.
+      const [{ data: donations }, { data: existing }] = await Promise.all([
+        supabase.from('donations').select('donation_amount_gbp').eq('account_id', account_id),
+        supabase.from('impact_allocations').select('amount_gbp').eq('account_id', account_id),
+      ])
+      const generated = r2((donations ?? []).reduce((s, d) => s + Number((d as Record<string, unknown>).donation_amount_gbp ?? 0), 0))
+      const directedBefore = r2((existing ?? []).reduce((s, a) => s + Number((a as Record<string, unknown>).amount_gbp ?? 0), 0))
+      const available = r2(generated - directedBefore)
+
+      if (total > available + 0.001) {
+        throw new Error(`Allocation of £${total.toFixed(2)} exceeds your available impact wallet (£${available.toFixed(2)})`)
+      }
+
+      // Validate campaigns exist + active; capture current raised amounts.
+      const ids = [...new Set(requested.map((a) => a.campaign_id))]
+      const { data: campaigns, error: campErr } = await supabase
+        .from('campaigns').select('campaign_id, raised_amount_gbp, status').in('campaign_id', ids)
+      if (campErr) throw new Error(`Failed to load campaigns: ${campErr.message}`)
+      const campById: Record<string, { raised: number; status: string }> = {}
+      for (const c of campaigns ?? []) {
+        const row = c as Record<string, unknown>
+        campById[row.campaign_id as string] = { raised: Number(row.raised_amount_gbp ?? 0), status: row.status as string }
+      }
+      for (const a of requested) {
+        const c = campById[a.campaign_id]
+        if (!c) throw new Error(`Unknown campaign: ${a.campaign_id}`)
+        if (c.status !== 'active') throw new Error(`Campaign is not active: ${a.campaign_id}`)
+      }
+
+      // Write the ledger rows.
+      const { error: insErr } = await supabase.from('impact_allocations').insert(
+        requested.map((a) => ({ account_id, campaign_id: a.campaign_id, amount_gbp: a.amount_gbp, status: 'directed' }))
+      )
+      if (insErr) throw new Error(`Failed to record allocations: ${insErr.message}`)
+
+      // Bump each campaign's raised total (aggregate per campaign first).
+      const addByCampaign: Record<string, number> = {}
+      for (const a of requested) addByCampaign[a.campaign_id] = r2((addByCampaign[a.campaign_id] ?? 0) + a.amount_gbp)
+      for (const cid of Object.keys(addByCampaign)) {
+        const newRaised = r2(campById[cid].raised + addByCampaign[cid])
+        await supabase.from('campaigns').update({ raised_amount_gbp: newRaised }).eq('campaign_id', cid)
+      }
+
+      const directedAfter = r2(directedBefore + total)
+      return {
+        ok: true,
+        directed_total: total,
+        directed_count: requested.length,
+        wallet: { generated, directed: directedAfter, available: r2(generated - directedAfter) },
+      }
+    }
+
+    /**
      * run_gate2_check
      * Re-runs Gate 2 (price & volatility) against live data for all products,
      * or one product when `ticker` is supplied. Computes annualised volatility
