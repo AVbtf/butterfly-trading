@@ -42,7 +42,7 @@ const COMMISSION_GBP = 5;
 
 // "A sentence, not a feature." Understated single line — do not promote to a card.
 const MATCH_COPY =
-  'Butterfly matches 5% of any profit you make, donated to your chosen cause.';
+  'Butterfly matches 5% of any profit you make and adds it to your impact wallet, ready to direct to a cause you choose.';
 
 type Mode = 'edit' | 'review' | 'submitting' | 'success' | 'error';
 

@@ -39,8 +39,8 @@ import { tradingService } from '../../../services/trading';
 const COMMISSION_GBP = 5; // flat per-order fee (see buy flow — same single-source-of-truth caveat)
 
 const MATCH_COPY =
-  'Butterfly matches a share of any profit on this sale, donated to your chosen cause. ' +
-  'The exact amount is confirmed when the trade fills.';
+  'Butterfly matches a share of any profit on this sale and adds it to your impact wallet. ' +
+  'You choose where to direct it, from the Impact tab, once the trade fills.';
 
 type Mode = 'edit' | 'review' | 'submitting' | 'success' | 'error';
 
@@ -205,7 +205,7 @@ export default function SellScreen() {
           </View>
           <Text style={styles.resultTitle}>Order placed</Text>
           <Text style={styles.resultBody}>
-            Sell {qty} {ticker}. We'll update your portfolio when it fills.
+            Sell {qty} {ticker}. When it fills, we'll settle your cash and add any matched impact to your wallet.
           </Text>
           <TouchableOpacity
             style={[styles.primaryButton, styles.resultButton]}
