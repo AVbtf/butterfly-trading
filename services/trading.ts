@@ -118,6 +118,21 @@ export interface ImpactOverview {
   campaigns: ImpactCampaign[];
 }
 
+export interface CampaignDetail {
+  campaignId: string;
+  title: string;
+  description: string;
+  sdgTags: number[];
+  targetAmountGbp: number;
+  raisedAmountGbp: number;
+  imageUrl: string | null;
+  status: string;
+  ngo: {
+    ngoId: string; registeredName: string; logoUrl: string | null;
+    accentColor: string | null; verified: boolean; mission: string | null; sdgFocus: number[];
+  } | null;
+}
+
 export interface AdminAccount {
   accountId: string;
   type: string;
@@ -400,6 +415,38 @@ export const tradingService = {
           verified: c.ngo.verified, sdgFocus: c.ngo.sdg_focus ?? [],
         } : null,
       })),
+    };
+  },
+
+  /** Full detail for one campaign + NGO (incl. mission) + this account's contribution. */
+  async getCampaignDetail(
+    campaignId: string, accountId?: string,
+  ): Promise<{ campaign: CampaignDetail; yourContributionGbp: number }> {
+    const data = await invokeAction<{
+      campaign: {
+        campaign_id: string; title: string; description: string; sdg_tags: number[];
+        target_amount_gbp: number; raised_amount_gbp: number; image_url: string | null; status: string;
+        ngo: {
+          ngo_id: string; registered_name: string; logo_url: string | null; accent_color: string | null;
+          verified: boolean; mission: string | null; sdg_focus: number[];
+        } | null;
+      };
+      your_contribution_gbp: number;
+    }>('get_campaign_detail', { campaign_id: campaignId, account_id: accountId });
+
+    const c = data.campaign;
+    return {
+      campaign: {
+        campaignId: c.campaign_id, title: c.title, description: c.description,
+        sdgTags: c.sdg_tags ?? [], targetAmountGbp: c.target_amount_gbp,
+        raisedAmountGbp: c.raised_amount_gbp, imageUrl: c.image_url, status: c.status,
+        ngo: c.ngo ? {
+          ngoId: c.ngo.ngo_id, registeredName: c.ngo.registered_name, logoUrl: c.ngo.logo_url,
+          accentColor: c.ngo.accent_color, verified: c.ngo.verified, mission: c.ngo.mission,
+          sdgFocus: c.ngo.sdg_focus ?? [],
+        } : null,
+      },
+      yourContributionGbp: data.your_contribution_gbp,
     };
   },
 

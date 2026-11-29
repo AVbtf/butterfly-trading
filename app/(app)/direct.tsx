@@ -13,7 +13,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { tradingService, ImpactCampaign } from '../../services/trading';
 import { NgoLogo } from '../../components/NgoLogo';
@@ -39,6 +39,7 @@ interface FundedRow {
 }
 
 export default function DirectScreen() {
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -60,6 +61,9 @@ export default function DirectScreen() {
         if (!active) return;
         setAvailable(data.wallet.available);
         setCampaigns(data.campaigns);
+        if (focus && data.wallet.available > 0 && data.campaigns.some((c) => c.campaignId === focus)) {
+          setAmounts({ [focus]: data.wallet.available.toFixed(2) });
+        }
       } catch (e) {
         if (active) setLoadError(e instanceof Error ? e.message : 'Could not load impact.');
       } finally {
@@ -67,7 +71,7 @@ export default function DirectScreen() {
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [focus]);
 
   const parsedAmounts: Record<string, number> = useMemo(() => {
     const out: Record<string, number> = {};

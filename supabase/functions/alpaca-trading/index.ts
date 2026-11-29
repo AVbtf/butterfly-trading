@@ -1181,6 +1181,62 @@ async function handleAction(action: string, body: Record<string, unknown>) {
     }
 
     /**
+     * get_campaign_detail
+     * Full detail for one campaign + its NGO (incl. mission, which the card-level
+     * get_impact_overview omits) and, when account_id is given, how much THIS
+     * account has directed to it. Pure read, service-role.
+     * Body: { campaign_id, account_id? }
+     */
+    case 'get_campaign_detail': {
+      const { campaign_id, account_id } = body
+      if (!campaign_id) throw new Error('get_campaign_detail requires: campaign_id')
+      const supabase = getSupabase()
+
+      const { data: campaign, error: cErr } = await supabase
+        .from('campaigns')
+        .select('campaign_id, title, description, sdg_tags, target_amount_gbp, raised_amount_gbp, image_url, status, ngos(ngo_id, registered_name, logo_url, accent_color, verified, mission, sdg_focus)')
+        .eq('campaign_id', campaign_id)
+        .maybeSingle()
+      if (cErr) throw new Error(`Failed to load campaign: ${cErr.message}`)
+      if (!campaign) throw new Error('Campaign not found')
+
+      let your_contribution_gbp = 0
+      if (account_id) {
+        const { data: allocs } = await supabase
+          .from('impact_allocations')
+          .select('amount_gbp')
+          .eq('account_id', account_id)
+          .eq('campaign_id', campaign_id)
+        your_contribution_gbp = Math.round((allocs ?? []).reduce((s, a) => s + Number((a as Record<string, unknown>).amount_gbp ?? 0), 0) * 100) / 100
+      }
+
+      const row = campaign as Record<string, unknown>
+      const ngo = row.ngos as Record<string, unknown> | null
+      return {
+        campaign: {
+          campaign_id:       row.campaign_id,
+          title:             row.title,
+          description:       row.description,
+          sdg_tags:          row.sdg_tags ?? [],
+          target_amount_gbp: Number(row.target_amount_gbp ?? 0),
+          raised_amount_gbp: Number(row.raised_amount_gbp ?? 0),
+          image_url:         row.image_url ?? null,
+          status:            row.status,
+          ngo: ngo ? {
+            ngo_id:          ngo.ngo_id,
+            registered_name: ngo.registered_name,
+            logo_url:        ngo.logo_url ?? null,
+            accent_color:    ngo.accent_color ?? null,
+            verified:        ngo.verified ?? false,
+            mission:         ngo.mission ?? null,
+            sdg_focus:       ngo.sdg_focus ?? [],
+          } : null,
+        },
+        your_contribution_gbp,
+      }
+    }
+
+    /**
      * run_gate2_check
      * Re-runs Gate 2 (price & volatility) against live data for all products,
      * or one product when `ticker` is supplied. Computes annualised volatility

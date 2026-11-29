@@ -157,7 +157,13 @@ function CampaignCard({ campaign }: { campaign: ImpactCampaign }) {
   const pctLabel = Math.round(pct);
 
   return (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      activeOpacity={0.85}
+      onPress={() =>
+        router.push({ pathname: '/(app)/campaign/[id]', params: { id: campaign.campaignId } })
+      }
+    >
       {/* Hero image / fallback */}
       <View style={[styles.hero, { backgroundColor: accent }]}>
         {campaign.imageUrl && !imageFailed ? (
@@ -216,7 +222,7 @@ function CampaignCard({ campaign }: { campaign: ImpactCampaign }) {
           </View>
         )}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
